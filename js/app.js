@@ -1,7 +1,5 @@
-// ChitCanteen - Core Logic (SPA Engine with Firebase & Local Storage Mock Fallback)
+// ChitCanteen - Customer Logic & Real-time Order Engine
 
-// --- FIREBASE CONFIGURATION ---
-// Replace these with your actual Firebase project settings
 const firebaseConfig = {
   apiKey: "YOUR_API_KEY",
   authDomain: "YOUR_AUTH_DOMAIN",
@@ -28,9 +26,7 @@ const views = {
   auth: document.getElementById('auth-view'),
   student: document.getElementById('student-view'),
   cartSidebar: document.getElementById('cart-sidebar'),
-  tracking: document.getElementById('tracking-view'),
-  admin: document.getElementById('admin-view'),
-  productModal: document.getElementById('product-modal')
+  tracking: document.getElementById('tracking-view')
 };
 
 // Initial setup on window load
@@ -54,7 +50,6 @@ async function initFirebase() {
   }
 
   try {
-    // Wait for SDK scripts to load
     let checks = 0;
     while (!window.firebase && checks < 20) {
       await new Promise(r => setTimeout(r, 100));
@@ -81,14 +76,7 @@ async function initFirebase() {
 
 // Setup Event Handlers
 function setupEventListeners() {
-  // Navigation / Routing
   document.getElementById('logout-btn').addEventListener('click', logout);
-  document.getElementById('admin-logout-btn').addEventListener('click', logout);
-  
-  document.getElementById('admin-toggle-btn').addEventListener('click', () => switchView('admin'));
-  document.getElementById('student-toggle-btn').addEventListener('click', () => switchView('student'));
-
-  // Auth Submit
   document.getElementById('auth-form').addEventListener('submit', handleAuthSubmit);
 
   // Category Tabs
@@ -100,17 +88,6 @@ function setupEventListeners() {
     });
   });
 
-  // Admin Tab Toggles
-  document.querySelectorAll('.admin-tab').forEach(tab => {
-    tab.addEventListener('click', (e) => {
-      document.querySelectorAll('.admin-tab').forEach(t => t.classList.remove('active'));
-      e.target.classList.add('active');
-      
-      document.querySelectorAll('.admin-panel').forEach(p => p.classList.remove('active'));
-      document.getElementById(e.target.getAttribute('data-target')).classList.add('active');
-    });
-  });
-
   // Cart Handlers
   document.getElementById('cart-toggle-btn').addEventListener('click', toggleCartSidebar);
   document.getElementById('cart-close-btn').addEventListener('click', toggleCartSidebar);
@@ -119,27 +96,23 @@ function setupEventListeners() {
   // Tracking Handlers
   document.getElementById('track-order-fab').addEventListener('click', () => switchView('tracking'));
   document.getElementById('back-to-menu-btn').addEventListener('click', () => switchView('student'));
-
-  // Admin Product Modal Handlers
-  document.getElementById('open-add-product-btn').addEventListener('click', () => openProductModal());
-  document.getElementById('close-modal-btn').addEventListener('click', closeProductModal);
-  document.getElementById('product-form').addEventListener('submit', handleProductSubmit);
 }
 
-// --- SESSION MANAGEMENT ---
+// --- SESSION MANAGEMENT & REDIRECTS ---
 function checkAuthSession() {
   const cachedUser = localStorage.getItem('cc_user');
   if (cachedUser) {
     currentUser = JSON.parse(cachedUser);
-    document.getElementById('user-display').innerText = currentUser.name;
-    document.getElementById('admin-toggle-btn').style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none';
     
+    // Redirect admin to admin page
     if (currentUser.role === 'admin') {
-      switchView('admin');
-    } else {
-      switchView('student');
-      checkActiveOrders();
+      window.location.replace('admin.html');
+      return;
     }
+
+    document.getElementById('user-display').innerText = currentUser.name;
+    switchView('student');
+    checkActiveOrders();
   } else {
     switchView('auth');
   }
@@ -151,7 +124,7 @@ async function handleAuthSubmit(e) {
   const email = document.getElementById('auth-email').value.trim();
   const roll = document.getElementById('auth-roll').value.trim();
 
-  // Determine role. If email matches config or contains 'admin', make admin
+  // If credentials resemble admin, route them to admin page
   const role = (email.toLowerCase().startsWith('admin@') || email.toLowerCase() === 'admin@chitcanteen.com') ? 'admin' : 'student';
 
   const userData = {
@@ -165,20 +138,16 @@ async function handleAuthSubmit(e) {
   showLoader(true);
 
   if (isMockMode) {
-    // In mock mode, save directly to local storage
     localStorage.setItem('cc_user', JSON.stringify(userData));
     currentUser = userData;
     loginSuccess();
   } else {
-    // Firebase Auth integration
-    // We use the Roll Number as the default password for simplicity
     try {
       let userCredential;
       try {
         userCredential = await auth.signInWithEmailAndPassword(email, roll);
       } catch (authError) {
         if (authError.code === 'auth/user-not-found') {
-          // Sign Up
           userCredential = await auth.createUserWithEmailAndPassword(email, roll);
         } else {
           throw authError;
@@ -186,7 +155,6 @@ async function handleAuthSubmit(e) {
       }
       
       userData.userId = userCredential.user.uid;
-      // Save user profiles in Firestore
       await db.collection('users').doc(userData.userId).set(userData);
       
       localStorage.setItem('cc_user', JSON.stringify(userData));
@@ -202,12 +170,12 @@ async function handleAuthSubmit(e) {
 
 function loginSuccess() {
   showLoader(false);
-  document.getElementById('user-display').innerText = currentUser.name;
-  document.getElementById('admin-toggle-btn').style.display = currentUser.role === 'admin' ? 'inline-flex' : 'none';
   
   if (currentUser.role === 'admin') {
-    switchView('admin');
+    // Redirect to Admin Portal
+    window.location.replace('admin.html');
   } else {
+    document.getElementById('user-display').innerText = currentUser.name;
     switchView('student');
     checkActiveOrders();
   }
@@ -228,10 +196,9 @@ function logout() {
   switchView('auth');
 }
 
-// --- DATA ACCESS & MOCK SEEDS ---
+// --- DATA ACCESS & PRODUCTS ---
 function loadInitialData() {
   if (isMockMode) {
-    // Seed products mock database if empty
     let localProducts = localStorage.getItem('cc_products');
     if (!localProducts) {
       const defaultProducts = [
@@ -246,23 +213,14 @@ function loadInitialData() {
       products = JSON.parse(localProducts);
     }
     renderProducts('All');
-    renderAdminProducts();
-    renderAdminOrders();
   } else {
-    // Fetch live data from Firestore
     db.collection('products').onSnapshot(snapshot => {
       products = snapshot.docs.map(doc => ({ productId: doc.id, ...doc.data() }));
       renderProducts('All');
-      renderAdminProducts();
-    });
-
-    db.collection('orders').onSnapshot(() => {
-      renderAdminOrders();
     });
   }
 }
 
-// --- PRODUCT GRID UI ---
 function renderProducts(category) {
   const container = document.getElementById('products-grid');
   container.innerHTML = '';
@@ -301,7 +259,7 @@ function renderProducts(category) {
   });
 }
 
-// --- CART STATE ENGINE ---
+// --- CART STATE ---
 window.addToCart = function(productId) {
   const product = products.find(p => p.productId === productId);
   if (!product || !product.available) return;
@@ -314,7 +272,6 @@ window.addToCart = function(productId) {
   }
   updateCartUI();
   
-  // Visual Micro-animation on badge
   const badge = document.getElementById('cart-badge');
   badge.classList.add('scale-up');
   setTimeout(() => badge.classList.remove('scale-up'), 200);
@@ -369,13 +326,13 @@ function toggleCartSidebar() {
   views.cartSidebar.classList.toggle('open');
 }
 
-// --- ORDER PLACEMENT & REALTIME TRACKING ---
+// --- ORDER PLACEMENT & TRACKING ---
 async function placeOrder() {
   if (cart.length === 0) return;
   if (!currentUser) return alert("Please log in to place an order.");
 
   const totalAmount = cart.reduce((total, item) => total + (item.product.price * item.quantity), 0);
-  const token = Math.floor(100 + Math.random() * 900); // 3 digit token
+  const token = Math.floor(100 + Math.random() * 900);
   
   const newOrder = {
     orderId: 'ord_' + Date.now(),
@@ -400,7 +357,6 @@ async function placeOrder() {
     mockOrders.push(newOrder);
     localStorage.setItem('cc_orders', JSON.stringify(mockOrders));
     
-    // Set active order session
     localStorage.setItem('cc_active_order_id', newOrder.orderId);
     activeOrder = newOrder;
     
@@ -439,15 +395,11 @@ function startTracking(orderId) {
   switchView('tracking');
 
   if (isMockMode) {
-    // Simulating updates for local storage mock
     const updateMockStatus = () => {
       let orders = JSON.parse(localStorage.getItem('cc_orders') || '[]');
       const ord = orders.find(o => o.orderId === orderId);
       if (ord) {
         updateTrackingUI(ord);
-        
-        // Auto-simulation for demonstration in mock mode:
-        // Transition status every 15 seconds
         if (ord.status === 'Pending') {
           setTimeout(() => setMockOrderStatus(orderId, 'Preparing'), 8000);
         } else if (ord.status === 'Preparing') {
@@ -456,7 +408,6 @@ function startTracking(orderId) {
       }
     };
     updateMockStatus();
-    // Poll updates in mock mode
     const pollId = setInterval(() => {
       if (views.tracking.classList.contains('active')) {
         updateMockStatus();
@@ -465,7 +416,6 @@ function startTracking(orderId) {
       }
     }, 2000);
   } else {
-    // Realtime Firestore Listener
     if (activeOrderListener) activeOrderListener();
     activeOrderListener = db.collection('orders').doc(orderId).onSnapshot(doc => {
       if (doc.exists) {
@@ -499,7 +449,6 @@ function updateTrackingUI(order) {
   document.getElementById('tracking-items-count').innerText = order.items.reduce((acc, i) => acc + i.quantity, 0);
   document.getElementById('tracking-total-amount').innerText = `₹${order.totalAmount}`;
 
-  // Reset Stepper
   const steps = ['Pending', 'Preparing', 'Ready', 'Delivered'];
   steps.forEach(step => {
     const el = document.getElementById(`step-${step}`);
@@ -517,214 +466,25 @@ function updateTrackingUI(order) {
   });
 }
 
-// --- ADMIN CONTROL PANEL ---
-
-// 1. Menu Management
-function renderAdminProducts() {
-  const container = document.getElementById('admin-products-list');
-  container.innerHTML = '';
-
-  products.forEach(p => {
-    const card = document.createElement('div');
-    card.className = 'product-card';
-    let imgHTML = p.imageUrl ? `<img src="${p.imageUrl}" alt="${p.name}">` : `<div class="card-img-placeholder"><i class="fa-solid fa-burger"></i></div>`;
-    
-    card.innerHTML = `
-      <div class="card-img-wrapper">
-        ${imgHTML}
-      </div>
-      <div class="card-content">
-        <h4 class="card-title">${p.name}</h4>
-        <span class="card-category">${p.category} - ₹${p.price}</span>
-        <div style="margin-top: 10px; display: flex; gap: 8px;">
-          <button class="btn btn-secondary" style="flex:1; padding: 6px; font-size:12px;" onclick="toggleProductAvailability('${p.productId}')">
-            ${p.available ? 'Set Sold Out' : 'Set Available'}
-          </button>
-          <button class="btn btn-danger" style="padding: 6px 10px;" onclick="deleteProduct('${p.productId}')">
-            <i class="fa-regular fa-trash-can"></i>
-          </button>
-        </div>
-      </div>
-    `;
-    container.appendChild(card);
-  });
-}
-
-window.toggleProductAvailability = async function(productId) {
-  const product = products.find(p => p.productId === productId);
-  if (!product) return;
-
-  const newAvailable = !product.available;
-
-  if (isMockMode) {
-    product.available = newAvailable;
-    localStorage.setItem('cc_products', JSON.stringify(products));
-    renderProducts('All');
-    renderAdminProducts();
-  } else {
-    await db.collection('products').doc(productId).update({ available: newAvailable });
-  }
-};
-
-window.deleteProduct = async function(productId) {
-  if (!confirm("Are you sure you want to delete this product?")) return;
-
-  if (isMockMode) {
-    products = products.filter(p => p.productId !== productId);
-    localStorage.setItem('cc_products', JSON.stringify(products));
-    renderProducts('All');
-    renderAdminProducts();
-  } else {
-    await db.collection('products').doc(productId).delete();
-  }
-};
-
-function openProductModal() {
-  views.productModal.classList.add('open');
-}
-
-function closeProductModal() {
-  views.productModal.classList.remove('open');
-  document.getElementById('product-form').reset();
-}
-
-async function handleProductSubmit(e) {
-  e.preventDefault();
-  const name = document.getElementById('product-name').value.trim();
-  const price = parseFloat(document.getElementById('product-price').value);
-  const category = document.getElementById('product-category').value;
-  const image = document.getElementById('product-image').value.trim();
-  const available = document.getElementById('product-available').checked;
-
-  const newProduct = {
-    productId: 'prod_' + Date.now(),
-    name: name,
-    price: price,
-    category: category,
-    imageUrl: image || '',
-    available: available
-  };
-
-  showLoader(true);
-
-  if (isMockMode) {
-    products.push(newProduct);
-    localStorage.setItem('cc_products', JSON.stringify(products));
-    renderProducts('All');
-    renderAdminProducts();
-    showLoader(false);
-    closeProductModal();
-  } else {
-    try {
-      await db.collection('products').doc(newProduct.productId).set(newProduct);
-      closeProductModal();
-    } catch (err) {
-      alert("Error adding product: " + err.message);
-    } finally {
-      showLoader(false);
-    }
-  }
-}
-
-// 2. Order Management
-async function renderAdminOrders() {
-  const container = document.getElementById('admin-orders-list');
-  container.innerHTML = '';
-
-  let orders = [];
-  if (isMockMode) {
-    orders = JSON.parse(localStorage.getItem('cc_orders') || '[]');
-  } else {
-    const snap = await db.collection('orders').orderBy('createdAt', 'desc').get();
-    orders = snap.docs.map(doc => doc.data());
-  }
-
-  // Sort orders: show newer first
-  orders.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-
-  if (orders.length === 0) {
-    container.innerHTML = '<p class="text-secondary" style="text-align: center;">No active orders.</p>';
-    return;
-  }
-
-  orders.forEach(o => {
-    const card = document.createElement('div');
-    card.className = 'order-card-admin';
-    
-    const itemsList = o.items.map(item => `${item.name} x${item.quantity}`).join(', ');
-
-    card.innerHTML = `
-      <div class="order-card-header">
-        <span class="admin-order-id">Token: <strong>#${o.token}</strong></span>
-        <span class="admin-order-status-badge status-${o.status}">${o.status}</span>
-      </div>
-      <div class="order-card-items">
-        <p><strong>Customer:</strong> ${o.userName} (${o.rollNumber})</p>
-        <p><strong>Items:</strong> ${itemsList}</p>
-        <p><strong>Total:</strong> ₹${o.totalAmount}</p>
-      </div>
-      <div class="order-card-actions">
-        <select onchange="updateOrderStatus('${o.orderId}', this.value)">
-          <option value="Pending" ${o.status === 'Pending' ? 'selected' : ''}>Pending</option>
-          <option value="Preparing" ${o.status === 'Preparing' ? 'selected' : ''}>Preparing</option>
-          <option value="Ready" ${o.status === 'Ready' ? 'selected' : ''}>Ready</option>
-          <option value="Delivered" ${o.status === 'Delivered' ? 'selected' : ''}>Delivered</option>
-        </select>
-      </div>
-    `;
-    container.appendChild(card);
-  });
-}
-
-window.updateOrderStatus = async function(orderId, newStatus) {
-  if (isMockMode) {
-    let mockOrders = JSON.parse(localStorage.getItem('cc_orders') || '[]');
-    const idx = mockOrders.findIndex(o => o.orderId === orderId);
-    if (idx !== -1) {
-      mockOrders[idx].status = newStatus;
-      localStorage.setItem('cc_orders', JSON.stringify(mockOrders));
-      renderAdminOrders();
-      // If it's the student's active order, trigger a UI update on tracking
-      const activeId = localStorage.getItem('cc_active_order_id');
-      if (activeId === orderId) {
-        if (newStatus === 'Delivered') {
-          localStorage.removeItem('cc_active_order_id');
-          document.getElementById('track-order-fab').style.display = 'none';
-        }
-      }
-    }
-  } else {
-    await db.collection('orders').doc(orderId).update({ status: newStatus });
-    renderAdminOrders();
-  }
-};
-
-// --- NAVIGATION & ROUTER CORE ---
+// --- ROUTER ENGINE ---
 function switchView(targetViewId) {
-  // Hide all views
   Object.values(views).forEach(view => {
     if (view && view.classList.contains('view')) {
       view.classList.remove('active');
     }
   });
 
-  // Show target
   const target = views[targetViewId];
   if (target) {
     target.classList.add('active');
   }
 
-  // View Specific Triggers
   if (targetViewId === 'student') {
     renderProducts('All');
     checkActiveOrders();
-  } else if (targetViewId === 'admin') {
-    renderAdminProducts();
-    renderAdminOrders();
   }
 }
 
-// Global UI Loaders
 function showLoader(show) {
   views.loading.style.display = show ? 'flex' : 'none';
   views.loading.style.opacity = show ? '1' : '0';

@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ChitCanteen - Admin Portal</title>
+  <!-- Google Fonts: Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- Vanilla CSS Link -->
+  <link rel="stylesheet" href="css/style.css">
+  
+  <!-- Firebase SDKs (Compat version for easy script loading) -->
+  <script defer src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+  <script defer src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+  
+  <!-- Admin JS -->
+  <script defer src="js/admin.js"></script>
+</head>
+<body>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen" class="loading-overlay">
+    <div class="loader"></div>
+  </div>
+
+  <div class="app-container">
+
+    <!-- ADMIN LOGIN VIEW -->
+    <section id="auth-view" class="view active">
+      <div class="glass-card auth-card">
+        <div class="auth-header">
+          <div class="logo-icon" style="background: linear-gradient(135deg, var(--accent-purple), var(--accent-red));"><i class="fa-solid fa-user-shield"></i></div>
+          <h1>Admin Portal</h1>
+          <p>Manage ChitCanteen orders and products</p>
+        </div>
+        <form id="admin-auth-form" class="auth-form">
+          <div class="form-group">
+            <label for="admin-email"><i class="fa-regular fa-envelope"></i> Admin Email</label>
+            <input type="email" id="admin-email" placeholder="admin@chitcanteen.com" required>
+          </div>
+          <div class="form-group">
+            <label for="admin-password"><i class="fa-solid fa-lock"></i> Passcode</label>
+            <input type="password" id="admin-password" placeholder="Enter admin passcode" required>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" style="background: linear-gradient(135deg, var(--accent-purple), var(--accent-red)); box-shadow: 0 4px 20px rgba(139, 92, 246, 0.3);">
+            <span>Access Dashboard</span>
+            <i class="fa-solid fa-key"></i>
+          </button>
+        </form>
+        <div class="auth-footer" style="text-align: center; margin-top: 20px;">
+          <a href="index.html" style="color: var(--accent-blue); text-decoration: none; font-size: 14px; font-weight: 500;">
+            <i class="fa-solid fa-arrow-left"></i> Back to Student Portal
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ADMIN DASHBOARD VIEW -->
+    <section id="admin-view" class="view">
+      <header class="main-header">
+        <div class="header-branding">
+          <i class="fa-solid fa-user-shield logo-mini admin-color"></i>
+          <div>
+            <h2>ChitCanteen Admin</h2>
+            <span class="user-badge admin-badge">Dashboard</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <a href="index.html" class="btn btn-secondary btn-icon" title="Student View">
+            <i class="fa-solid fa-utensils"></i>
+          </a>
+          <button id="admin-logout-btn" class="btn btn-danger btn-icon">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Admin Tab Toggles -->
+      <nav class="category-tabs">
+        <button class="admin-tab active" data-target="admin-orders-panel">Manage Orders</button>
+        <button class="admin-tab" data-target="admin-menu-panel">Manage Menu</button>
+      </nav>
+
+      <!-- Admin Panels -->
+      <main class="admin-main">
+        
+        <!-- Manage Orders Panel -->
+        <div id="admin-orders-panel" class="admin-panel active">
+          <h3>Active Orders</h3>
+          <div id="admin-orders-list" class="orders-list-grid">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- Manage Menu Panel -->
+        <div id="admin-menu-panel" class="admin-panel">
+          <div class="menu-panel-header">
+            <h3>Canteen Products</h3>
+            <button id="open-add-product-btn" class="btn btn-primary" style="background: linear-gradient(135deg, var(--accent-purple), var(--accent-red));">
+              <i class="fa-solid fa-plus"></i> Add Product
+            </button>
+          </div>
+          
+          <div id="admin-products-list" class="admin-products-grid">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ADD PRODUCT MODAL -->
+    <div id="product-modal" class="modal">
+      <div class="modal-content glass-card">
+        <div class="modal-header">
+          <h3 id="modal-title">Add Food Item</h3>
+          <button id="close-modal-btn" class="close-btn">&times;</button>
+        </div>
+        <form id="product-form" class="product-form">
+          <input type="hidden" id="product-id-field">
+          <div class="form-group">
+            <label for="product-name">Product Name</label>
+            <input type="text" id="product-name" required placeholder="e.g., Samosa">
+          </div>
+          <div class="form-group">
+            <label for="product-price">Price (₹)</label>
+            <input type="number" id="product-price" required min="1" placeholder="e.g., 20">
+          </div>
+          <div class="form-group">
+            <label for="product-category">Category</label>
+            <select id="product-category" required>
+              <option value="Snacks">Snacks</option>
+              <option value="Beverages">Beverages</option>
+              <option value="Meals">Meals</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="product-image">Image URL (Optional)</label>
+            <input type="url" id="product-image" placeholder="https://images.unsplash.com/...">
+          </div>
+          <div class="form-group checkbox-group">
+            <label for="product-available">
+              <input type="checkbox" id="product-available" checked> Available
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary btn-block" style="background: linear-gradient(135deg, var(--accent-purple), var(--accent-red));">Save Product</button>
+        </form>
+      </div>
+    </div>
+
+  </div>
+
+</body>
+</html>

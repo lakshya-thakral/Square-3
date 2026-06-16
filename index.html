@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ChitCanteen - College Food Ordering</title>
+  <title>ChitCanteen - Customer Portal</title>
   <!-- Google Fonts: Outfit -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,6 +56,11 @@
             <i class="fa-solid fa-arrow-right-to-bracket"></i>
           </button>
         </form>
+        <div class="auth-footer" style="text-align: center; margin-top: 20px;">
+          <a href="admin.html" style="color: var(--accent-blue); text-decoration: none; font-size: 14px; font-weight: 500;">
+            <i class="fa-solid fa-user-shield"></i> Go to Admin Portal
+          </a>
+        </div>
       </div>
     </section>
 
@@ -70,10 +75,6 @@
           </div>
         </div>
         <div class="header-actions">
-          <button id="admin-toggle-btn" class="btn btn-secondary btn-icon" style="display: none;">
-            <i class="fa-solid fa-user-shield"></i>
-            <span>Admin</span>
-          </button>
           <button id="cart-toggle-btn" class="btn btn-secondary btn-icon relative">
             <i class="fa-solid fa-shopping-basket"></i>
             <span id="cart-badge" class="badge">0</span>
@@ -99,14 +100,14 @@
         </div>
       </main>
 
-      <!-- Float Tracking Button (Visible if active order exists) -->
+      <!-- Float Tracking Button -->
       <button id="track-order-fab" class="fab" style="display: none;">
         <i class="fa-solid fa-route"></i>
         <span>Track Order</span>
       </button>
     </section>
 
-    <!-- CART SIDEBAR/OVERLAY -->
+    <!-- CART SIDEBAR -->
     <div id="cart-sidebar" class="sidebar">
       <div class="sidebar-header">
         <h3><i class="fa-solid fa-shopping-cart"></i> Your Order</h3>
@@ -172,99 +173,6 @@
         </div>
       </div>
     </section>
-
-    <!-- ADMIN SIDE VIEW -->
-    <section id="admin-view" class="view">
-      <header class="main-header">
-        <div class="header-branding">
-          <i class="fa-solid fa-user-shield logo-mini admin-color"></i>
-          <div>
-            <h2>ChitCanteen Admin</h2>
-            <span class="user-badge admin-badge">Dashboard</span>
-          </div>
-        </div>
-        <div class="header-actions">
-          <button id="student-toggle-btn" class="btn btn-secondary btn-icon">
-            <i class="fa-solid fa-utensils"></i>
-            <span>Student View</span>
-          </button>
-          <button id="admin-logout-btn" class="btn btn-danger btn-icon">
-            <i class="fa-solid fa-arrow-right-from-bracket"></i>
-          </button>
-        </div>
-      </header>
-
-      <!-- Admin Tab Toggles -->
-      <nav class="category-tabs">
-        <button class="admin-tab active" data-target="admin-orders-panel">Manage Orders</button>
-        <button class="admin-tab" data-target="admin-menu-panel">Manage Menu</button>
-      </nav>
-
-      <!-- Admin Panels -->
-      <main class="admin-main">
-        
-        <!-- Manage Orders Panel -->
-        <div id="admin-orders-panel" class="admin-panel active">
-          <h3>Active Orders</h3>
-          <div id="admin-orders-list" class="orders-list-grid">
-            <!-- Populated via JS -->
-          </div>
-        </div>
-
-        <!-- Manage Menu Panel -->
-        <div id="admin-menu-panel" class="admin-panel">
-          <div class="menu-panel-header">
-            <h3>Canteen Products</h3>
-            <button id="open-add-product-btn" class="btn btn-primary">
-              <i class="fa-solid fa-plus"></i> Add Product
-            </button>
-          </div>
-          
-          <div id="admin-products-list" class="admin-products-grid">
-            <!-- Populated via JS -->
-          </div>
-        </div>
-      </main>
-    </section>
-
-    <!-- ADD PRODUCT MODAL -->
-    <div id="product-modal" class="modal">
-      <div class="modal-content glass-card">
-        <div class="modal-header">
-          <h3 id="modal-title">Add Food Item</h3>
-          <button id="close-modal-btn" class="close-btn">&times;</button>
-        </div>
-        <form id="product-form" class="product-form">
-          <input type="hidden" id="product-id-field">
-          <div class="form-group">
-            <label for="product-name">Product Name</label>
-            <input type="text" id="product-name" required placeholder="e.g., Samosa">
-          </div>
-          <div class="form-group">
-            <label for="product-price">Price (₹)</label>
-            <input type="number" id="product-price" required min="1" placeholder="e.g., 20">
-          </div>
-          <div class="form-group">
-            <label for="product-category">Category</label>
-            <select id="product-category" required>
-              <option value="Snacks">Snacks</option>
-              <option value="Beverages">Beverages</option>
-              <option value="Meals">Meals</option>
-            </select>
-          </div>
-          <div class="form-group">
-            <label for="product-image">Image URL (Optional)</label>
-            <input type="url" id="product-image" placeholder="https://images.unsplash.com/...">
-          </div>
-          <div class="form-group checkbox-group">
-            <label for="product-available">
-              <input type="checkbox" id="product-available" checked> Available
-            </label>
-          </div>
-          <button type="submit" class="btn btn-primary btn-block">Save Product</button>
-        </form>
-      </div>
-    </div>
 
   </div>
 
