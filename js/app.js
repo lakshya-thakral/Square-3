@@ -104,9 +104,10 @@ function checkAuthSession() {
   if (cachedUser) {
     currentUser = JSON.parse(cachedUser);
     
-    // Redirect admin to admin page
+    // Deny access if admin tries to access student portal
     if (currentUser.role === 'admin') {
-      window.location.replace('admin.html');
+      alert("Admin accounts cannot access the Customer Portal. Please use the Admin Portal.");
+      logout();
       return;
     }
 
@@ -172,8 +173,8 @@ function loginSuccess() {
   showLoader(false);
   
   if (currentUser.role === 'admin') {
-    // Redirect to Admin Portal
-    window.location.replace('admin.html');
+    alert("Admin accounts cannot access the Customer Portal. Please use the Admin Portal.");
+    logout();
   } else {
     document.getElementById('user-display').innerText = currentUser.name;
     switchView('student');
